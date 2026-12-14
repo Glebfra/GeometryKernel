@@ -1,0 +1,17 @@
+﻿/build/
+/cmake-build-*/
+/.idea/
+/.cache/
+/artifacts/
+/dist/
+
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+*.pdb
+
+.DS_Store
+Thumbs.db

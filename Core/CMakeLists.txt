@@ -1,0 +1,9 @@
+﻿file(GLOB_RECURSE GEOMETRYKERNEL_CORE_SOURCES
+        CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
+)
+
+geometrykernel_add_module(Core
+        LIBRARY_TYPE STATIC
+        SOURCES ${GEOMETRYKERNEL_CORE_SOURCES}
+)
