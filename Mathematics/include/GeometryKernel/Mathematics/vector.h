@@ -1,13 +1,12 @@
 ﻿#pragma once
 #include <algorithm>
 #include <array>
-#include <complex>
+#include <cmath>
+#include <initializer_list>
 #include <cstddef>
 #include <stdexcept>
 #include <type_traits>
 #include <ostream>
-
-#include "GeometryKernel/Core/tolerance.h"
 
 namespace geometrykernel::mathematics {
     template<typename T, std::size_t N>
@@ -71,12 +70,12 @@ namespace geometrykernel::mathematics {
         }
 
         [[nodiscard]]
-        constexpr T &at(size_type index) noexcept {
+        constexpr T &at(size_type index) {
             return values_.at(index);
         }
 
         [[nodiscard]]
-        constexpr const T &at(size_type index) const noexcept {
+        constexpr const T &at(size_type index) const {
             return values_.at(index);
         }
 
@@ -121,7 +120,7 @@ namespace geometrykernel::mathematics {
         }
 
         template<typename ScalarT>
-        constexpr vector &operator*=(ScalarT scalar) noexcept requires(std::is_arithmetic_v<T>) {
+        constexpr vector &operator*=(ScalarT scalar) noexcept requires(std::is_arithmetic_v<ScalarT>) {
             for (size_type i = 0; i < N; ++i) {
                 values_[i] *= scalar;
             }
@@ -129,7 +128,7 @@ namespace geometrykernel::mathematics {
         }
 
         template<typename ScalarT>
-        constexpr vector &operator/=(ScalarT scalar) noexcept requires(std::is_arithmetic_v<T>) {
+        constexpr vector &operator/=(ScalarT scalar) noexcept requires(std::is_arithmetic_v<ScalarT>) {
             for (size_type i = 0; i < N; ++i) {
                 values_[i] /= scalar;
             }
@@ -161,49 +160,16 @@ namespace geometrykernel::mathematics {
         }
 
         [[nodiscard]]
-        constexpr bool is_zero() const noexcept {
-            return squared_length() == T{};
+        constexpr bool is_zero(
+            T tolerance = static_cast<T>(1e-6)
+        ) const noexcept requires (std::is_floating_point_v<T>) {
+            return squared_length() <= tolerance * tolerance;
         }
 
         [[nodiscard]]
-        constexpr bool is_perpendicular(const vector &other) const noexcept {
-            return dot(other) == T{};
-        }
-
-        [[nodiscard]]
-        constexpr bool is_parallel(const vector &other) const noexcept {
-            if (is_zero() || other.is_zero()) {
-                return true;
-            }
-
-            for (size_type i = 0; i < N; ++i) {
-                for (size_type j = i + 1; j < N; ++j) {
-                    if (values_[i] * other.values_[j] != values_[j] * other.values_[i]) {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        [[nodiscard]]
-        T angle_to(const vector &other) const requires (std::is_floating_point_v<T>) {
-            const T lhs_length = length();
-            const T rhs_length = other.length();
-
-            if (lhs_length == T{} || rhs_length == T{}) {
-                throw std::domain_error("Cannot calculate angle involving a zero vector.");
-            }
-
-            const T cosine = dot(other) / (lhs_length * rhs_length);
-            return std::acos(std::clamp(cosine, T{-1}, T{1}));
-        }
-
-        [[nodiscard]]
-        bool almost_equal(const vector &other, const core::tolerance &tolerance) const noexcept {
-            for (size_type i = 0; i < N; ++i) {
-                if (std::abs(values_[i] - other.values_[i]) > tolerance.linear()) {
+        constexpr bool is_finite() const noexcept {
+            for (const auto &value: values_) {
+                if (!std::isfinite(value)) {
                     return false;
                 }
             }
@@ -212,22 +178,121 @@ namespace geometrykernel::mathematics {
         }
 
         [[nodiscard]]
+        constexpr bool is_almost_equal(
+            const vector &other,
+            T maximum_absolute_error = static_cast<T>(1e-6)
+        ) const noexcept requires (std::is_floating_point_v<T>) {
+            for (std::size_t i = 0; i < N; ++i) {
+                if (absolute(values_[i] - other.values_[i]) > maximum_absolute_error) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        [[nodiscard]]
+        bool is_perpendicular(
+            const vector &other,
+            T maximum_absolute_error = static_cast<T>(1e-6)
+        ) const noexcept requires (std::is_floating_point_v<T>) {
+            const T length_a = length();
+            const T length_b = other.length();
+
+            if (length_a <= maximum_absolute_error ||
+                length_b <= maximum_absolute_error) {
+                return false;
+            }
+
+            const T cosine = dot(other) / (length_a * length_b);
+            return absolute(cosine) < maximum_absolute_error;
+        }
+
+        [[nodiscard]]
+        bool is_parallel(
+            const vector &other,
+            T maximum_absolute_error = static_cast<T>(1e-6)
+        ) const noexcept requires (std::is_floating_point_v<T>) {
+            const T length_a = length();
+            const T length_b = other.length();
+
+            if (length_a <= maximum_absolute_error ||
+                length_b <= maximum_absolute_error) {
+                return false;
+            }
+
+            const T cosine = dot(other) / (length_a * length_b);
+            return absolute(absolute(cosine) - static_cast<T>(1)) <= maximum_absolute_error;
+        }
+
+        [[nodiscard]]
+        T angle_to(
+            const vector &other,
+            T maximum_absolute_error = static_cast<T>(1e-6)
+        ) const requires (std::is_floating_point_v<T>) {
+            const T length_a = length();
+            const T length_b = other.length();
+
+            if (length_a <= maximum_absolute_error ||
+                length_b <= maximum_absolute_error) {
+                throw std::domain_error("Cannot calculate angle involving a zero vector.");
+            }
+
+            const T cosine = dot(other) / (length_a * length_b);
+            return std::acos(std::clamp(cosine, T{-1}, T{1}));
+        }
+
+        [[nodiscard]]
         constexpr T squared_length() const noexcept {
             return dot(*this);
         }
 
         [[nodiscard]]
-        constexpr T length() const noexcept {
+        T length() const noexcept {
             return static_cast<T>(std::sqrt(squared_length()));
         }
 
         [[nodiscard]]
-        constexpr vector normalized() const {
+        vector normalized() const requires(std::is_floating_point_v<T>) {
             const T magnitude = length();
-            if (magnitude == T{}) {
+            if (magnitude <= T{}) {
                 throw std::domain_error("Cannot normalize a zero vector.");
             }
             return *this / magnitude;
+        }
+
+        [[nodiscard]]
+        constexpr T l1_norm() const noexcept requires(std::is_floating_point_v<T>) {
+            T result{};
+            for (const auto& value : values_) {
+                result += absolute(value);
+            }
+
+            return result;
+        }
+
+        [[nodiscard]]
+        T l2_norm() const noexcept {
+            return length();
+        }
+
+        [[nodiscard]]
+        constexpr vector negate() const noexcept {
+            return -*this;
+        }
+
+    public:
+        template<std::size_t OtherN>
+        [[nodiscard]]
+        constexpr vector<T, OtherN> to() const noexcept {
+            vector<T, OtherN> result{};
+
+            constexpr std::size_t count = N < OtherN ? N : OtherN;
+            for (std::size_t i = 0; i < count; ++i) {
+                result[i] = values_[i];
+            }
+
+            return result;
         }
 
     public:
@@ -259,27 +324,54 @@ namespace geometrykernel::mathematics {
 
         template<typename ScalarT>
         [[nodiscard]]
-        friend constexpr vector operator*(vector lhs, const ScalarT scalar) noexcept {
+        friend constexpr vector operator*(
+            vector lhs,
+            const ScalarT scalar
+        ) noexcept requires(std::is_arithmetic_v<ScalarT>) {
             return lhs *= scalar;
         }
 
         template<typename ScalarT>
         [[nodiscard]]
-        friend constexpr vector operator*(const ScalarT scalar, vector rhs) noexcept {
+        friend constexpr vector operator*(
+            const ScalarT scalar,
+            vector rhs
+        ) noexcept requires(std::is_arithmetic_v<ScalarT>) {
             return rhs *= scalar;
+        }
+
+        [[nodiscard]]
+        friend constexpr T operator*(
+            const vector& lhs,
+            const vector& rhs
+        ) noexcept {
+            return lhs.dot(rhs);
         }
 
         template<typename ScalarT>
         [[nodiscard]]
-        friend constexpr vector operator/(vector lhs, const ScalarT scalar) noexcept {
+        friend constexpr vector operator/(
+            vector lhs,
+            const ScalarT scalar
+        ) noexcept requires(std::is_arithmetic_v<ScalarT>) {
             return lhs /= scalar;
         }
 
         [[nodiscard]]
         friend constexpr bool operator==(const vector &, const vector &) noexcept = default;
 
+        [[nodiscard]]
+        friend constexpr bool operator!=(const vector &lhs, const vector &rhs) noexcept {
+            return !(lhs == rhs);
+        }
+
     private:
-        storage_type values_;
+        storage_type values_{};
+
+        [[nodiscard]]
+        static constexpr T absolute(T value) noexcept requires(std::is_floating_point_v<T>) {
+            return value < T{} ? -value : value;
+        }
     };
 
     template<typename T, std::size_t N>
@@ -294,4 +386,14 @@ namespace geometrykernel::mathematics {
         }
         return stream << ')';
     }
+
+    using vector1 = vector<float, 1>;
+    using vector2 = vector<float, 2>;
+    using vector3 = vector<float, 3>;
+    using vector4 = vector<float, 4>;
+
+    using vector1d = vector<double, 1>;
+    using vector2d = vector<double, 2>;
+    using vector3d = vector<double, 3>;
+    using vector4d = vector<double, 4>;
 }
