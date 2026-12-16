@@ -11,4 +11,5 @@ target_link_libraries(GeometryKernel.Application
         PUBLIC
         GeometryKernel.Core
         GeometryKernel.Mathematics
+        GeometryKernel.Meshing
 )

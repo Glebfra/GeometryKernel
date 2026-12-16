@@ -30,7 +30,8 @@
             Geometry/geometry_tests.cpp
             Topology/topology_tests.cpp
             Modeling/modeling_tests.cpp
-            Meshing/meshing_tests.cpp
+
+            Meshing/mesh_validator_tests.cpp
     )
 
     target_link_libraries(

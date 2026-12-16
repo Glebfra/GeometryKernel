@@ -3,6 +3,7 @@
 
         SOURCES
         src/meshing.cpp
+        src/mesh_validator.cpp
 
         DEPENDENCIES
         GeometryKernel.Core
